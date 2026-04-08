@@ -1,0 +1,317 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>원의 넓이 시각화 도구</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        /* 슬라이더 커스텀 스타일 */
+        input[type=range] {
+            -webkit-appearance: none;
+            width: 100%;
+            background: transparent;
+        }
+        input[type=range]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            height: 20px;
+            width: 20px;
+            border-radius: 50%;
+            background: #3b82f6;
+            cursor: pointer;
+            margin-top: -8px;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.2);
+        }
+        input[type=range]::-webkit-slider-runnable-track {
+            width: 100%;
+            height: 6px;
+            cursor: pointer;
+            background: #e2e8f0;
+            border-radius: 4px;
+        }
+        input[type=range]:focus {
+            outline: none;
+        }
+    </style>
+</head>
+<body class="bg-slate-50 min-h-screen p-4 md:p-8 font-sans text-slate-800">
+
+    <div class="max-w-5xl mx-auto bg-white rounded-2xl shadow-xl overflow-hidden flex flex-col md:flex-row">
+        
+        <!-- 왼쪽: 시각화 영역 (SVG) -->
+        <div class="w-full md:w-2/3 bg-slate-50 border-r border-slate-100 flex flex-col items-center justify-center p-4 relative">
+            <!-- 안내 문구 -->
+            <div class="absolute top-4 left-0 w-full text-center px-4">
+                <h1 class="text-2xl font-bold text-slate-700 mb-1">원의 넓이 구하기</h1>
+                <p id="status-text" class="text-sm text-slate-500">슬라이더를 움직여 원을 잘게 쪼개보세요.</p>
+            </div>
+
+            <svg id="canvas" viewBox="0 0 800 550" class="w-full h-auto mt-12 drop-shadow-md">
+                <!-- JavaScript를 통해 부채꼴 조각들이 여기에 그려집니다 -->
+            </svg>
+        </div>
+
+        <!-- 오른쪽: 조작 및 설명 영역 -->
+        <div class="w-full md:w-1/3 p-6 flex flex-col justify-between bg-white">
+            
+            <div>
+                <h2 class="text-xl font-bold mb-6 flex items-center text-slate-800">
+                    <span class="bg-blue-100 text-blue-600 w-8 h-8 rounded-full flex items-center justify-center mr-2 text-lg">⚙️</span>
+                    조작 패널
+                </h2>
+
+                <!-- 조각 개수 슬라이더 -->
+                <div class="mb-8">
+                    <div class="flex justify-between items-end mb-2">
+                        <label for="pieces" class="font-semibold text-slate-600">부채꼴 조각 개수</label>
+                        <span id="pieces-val" class="text-lg font-bold text-blue-500">16조각</span>
+                    </div>
+                    <input type="range" id="pieces" min="4" max="120" step="2" value="16" class="w-full">
+                    <div class="flex justify-between text-xs text-slate-400 mt-1">
+                        <span>적게 (4)</span>
+                        <span>많이 (120)</span>
+                    </div>
+                </div>
+
+                <!-- 변형 진행도 슬라이더 -->
+                <div class="mb-6">
+                    <div class="flex justify-between items-end mb-2">
+                        <label for="progress" class="font-semibold text-slate-600">모양 변환</label>
+                        <span id="progress-val" class="text-sm text-slate-500">원 ↔ 직사각형</span>
+                    </div>
+                    <input type="range" id="progress" min="0" max="100" step="0.5" value="0" class="w-full">
+                </div>
+
+                <!-- 재생 버튼 -->
+            <button id="play-btn" class="w-full py-3 bg-blue-500 hover:bg-blue-600 text-white font-bold rounded-lg transition-colors shadow-md flex items-center justify-center">
+                <svg class="w-5 h-5 mr-1" fill="currentColor" viewBox="0 0 20 20"><path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zM9.555 7.168A1 1 0 008 8v4a1 1 0 001.555.832l3-2a1 1 0 000-1.664l-3-2z" clip-rule="evenodd"></path></svg>
+                애니메이션 재생
+            </button>
+        </div>
+
+        <!-- 원리 설명 영역 -->
+        <div class="mt-8 bg-blue-50 rounded-xl p-5 border border-blue-100">
+            <h3 class="font-bold text-slate-700 mb-3 border-b border-blue-200 pb-2">💡 넓이 구하는 공식</h3>
+            <ul class="space-y-3 text-sm text-slate-600 leading-relaxed">
+                <li class="flex items-start">
+                    <span class="text-blue-500 mr-2 mt-0.5">▶</span>
+                    <div>
+                        직사각형의 <b>가로</b><br>
+                        = 원주의 절반 (원주 &divide; 2)<br>
+                        = (지름 &times; 원주율) &divide; 2<br>
+                        <span class="text-blue-600 font-semibold">= 반지름 &times; 원주율</span>
+                    </div>
+                </li>
+                <li class="flex items-start">
+                    <span class="text-blue-500 mr-2 mt-0.5">▶</span>
+                    <div>
+                        직사각형의 <b>세로</b><br>
+                        <span class="text-blue-600 font-semibold">= 반지름</span>
+                    </div>
+                </li>
+                <li class="flex items-start pt-3 border-t border-blue-200">
+                    <span class="text-red-500 mr-2 mt-0.5">★</span>
+                    <div class="text-base text-slate-800">
+                        <b>원의 넓이</b><br>
+                        = 가로 &times; 세로<br>
+                        = (반지름 &times; 원주율) &times; 반지름<br>
+                        <span class="text-red-500 font-bold text-lg">= 반지름 &times; 반지름 &times; 원주율</span>
+                    </div>
+                </li>
+            </ul>
+        </div>
+
+    </div>
+</div>
+
+<script>
+    // 상수 정의
+        const R = 140; // 원의 반지름
+        const Cx = 400; // 캔버스 가로 중앙
+        const Cy_Circle = 180; // 원 형태일 때의 중심 Y좌표
+        const Cy_Rect = 380; // 직사각형 형태일 때의 중심 Y좌표
+
+        const svg = document.getElementById('canvas');
+        const piecesSlider = document.getElementById('pieces');
+        const progressSlider = document.getElementById('progress');
+        const piecesValLabel = document.getElementById('pieces-val');
+        const statusText = document.getElementById('status-text');
+        const playBtn = document.getElementById('play-btn');
+
+        let currentN = 0;
+        let isPlaying = false;
+        let animationId = null;
+
+        // 부드러운 애니메이션을 위한 Easing 함수 (가속-감속)
+        function easeInOutCubic(x) {
+            return x < 0.5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2;
+        }
+
+        // 회전 각도 보정 함수 (최단 경로로 회전하도록 계산)
+        function getShortestRotation(startRot, targetBase) {
+            let diff = (targetBase - startRot) % 360;
+            if (diff > 180) diff -= 360;
+            if (diff < -180) diff += 360;
+            return startRot + diff;
+        }
+
+        // 상태 업데이트 및 화면 렌더링
+        function render() {
+            const nVal = parseInt(piecesSlider.value);
+            const tVal = parseFloat(progressSlider.value) / 100;
+            
+            piecesValLabel.innerText = `${nVal}조각`;
+
+            // 상태 텍스트 업데이트
+            if (nVal < 10) statusText.innerText = "조각이 커서 직사각형 모양과 많이 다릅니다.";
+            else if (nVal < 40) statusText.innerText = "조각을 잘게 나누니 점점 직사각형과 비슷해집니다.";
+            else statusText.innerText = "조각을 아주 잘게 나누면 거의 완벽한 직사각형이 됩니다!";
+
+            // 조각 개수가 변경된 경우 SVG 엘리먼트를 다시 생성
+            if (currentN !== nVal) {
+                svg.innerHTML = ''; // 기존 조각 삭제
+                const theta = (2 * Math.PI) / nVal;
+                
+                // SVG Path 그리기: (0,0)을 뾰족한 끝(원점)으로 하고, 아래쪽으로 호를 그리는 모양
+                const startAngle = Math.PI / 2 - theta / 2;
+                const endAngle = Math.PI / 2 + theta / 2;
+
+                const x1 = R * Math.cos(startAngle);
+                const y1 = R * Math.sin(startAngle);
+                const x2 = R * Math.cos(endAngle);
+                const y2 = R * Math.sin(endAngle);
+
+                // 부채꼴 Path 명령어
+                const d = `M 0 0 L ${x1.toFixed(3)} ${y1.toFixed(3)} A ${R} ${R} 0 0 0 ${x2.toFixed(3)} ${y2.toFixed(3)} Z`;
+
+                // 조각이 너무 많아지면 테두리 두께를 줄여 시각적 뭉개짐 방지
+                const strokeW = Math.max(0.1, 1.5 - (nVal / 100));
+
+                for (let i = 0; i < nVal; i++) {
+                    const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+                    path.setAttribute('d', d);
+                    // 파스텔톤 노란색, 파스텔톤 하늘색 번갈아가며 칠하기
+                    path.setAttribute('fill', i % 2 === 0 ? '#FFF59D' : '#81D4FA');
+                    path.setAttribute('stroke', '#ffffff');
+                    path.setAttribute('stroke-width', strokeW);
+                    path.setAttribute('stroke-linejoin', 'round');
+                    svg.appendChild(path);
+                }
+                currentN = nVal;
+            }
+
+            // 애니메이션 진행도에 따른 위치/회전 계산
+            const paths = svg.querySelectorAll('path');
+            const thetaDeg = 360 / currentN;
+            const W = Math.PI * R; // 직사각형의 가로 (원주의 절반)
+            const stepX = W / (currentN / 2);
+            const startX = Cx - W / 2 + stepX / 2;
+
+            const easeT = easeInOutCubic(tVal);
+
+            paths.forEach((path, i) => {
+                // [원 상태]
+                const startRot = i * thetaDeg;
+                
+                // [직사각형 상태]
+                let targetX_pos, targetY_pos, targetRot;
+
+                if (i % 2 === 0) {
+                    // 짝수(노란색): 뾰족한 끝이 아래를 향하도록 (역삼각형 ∇)
+                    targetX_pos = startX + (i / 2) * stepX;
+                    targetY_pos = Cy_Rect + R / 2; // 뾰족한 끝 위치 (아랫변)
+                    targetRot = getShortestRotation(startRot, 180);
+                } else {
+                    // 홀수(파란색): 뾰족한 끝이 위를 향하도록 (삼각형 Δ)
+                    targetX_pos = startX + Math.floor(i / 2) * stepX + stepX / 2;
+                    targetY_pos = Cy_Rect - R / 2; // 뾰족한 끝 위치 (윗변)
+                    targetRot = getShortestRotation(startRot, 0);
+                }
+
+                // 위치 보간 (Lerp)
+                const curX = Cx * (1 - easeT) + targetX_pos * easeT;
+                const curY = Cy_Circle * (1 - easeT) + targetY_pos * easeT;
+                const curRot = startRot * (1 - easeT) + targetRot * easeT;
+
+                // 시각적 재미를 위한 살짝 퍼지는(Explosion) 효과 추가
+                // 진행도 중간쯤(0.5)에서 가장 많이 퍼졌다가 다시 합쳐짐
+                const explodeDist = Math.sin(easeT * Math.PI) * (15 + currentN * 0.15);
+                const angleRad = startRot * (Math.PI / 180);
+                // 방향 벡터 계산 (SVG 기본 형태의 중심 축에 수직하는 방향으로 퍼짐)
+                const eX = curX + explodeDist * (-Math.sin(angleRad));
+                const eY = curY + explodeDist * (Math.cos(angleRad));
+
+                // SVG 요소에 변형 적용
+                path.setAttribute('transform', `translate(${eX.toFixed(3)}, ${eY.toFixed(3)}) rotate(${curRot.toFixed(3)})`);
+            });
+        }
+
+        // 애니메이션 루프
+        function loop() {
+            if (!isPlaying) return;
+            
+            let t = parseFloat(progressSlider.value);
+            if (t >= 100) {
+                // 끝까지 도달하면 정지
+                isPlaying = false;
+                playBtn.innerHTML = '<svg class="w-5 h-5 mr-1" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"></path></svg> 처음으로';
+                playBtn.classList.remove('bg-red-500', 'hover:bg-red-600');
+                playBtn.classList.add('bg-slate-600', 'hover:bg-slate-700');
+                return;
+            }
+            
+            // 재생 속도 제어
+            t += 1.2; 
+            if(t > 100) t = 100;
+            
+            progressSlider.value = t;
+            render();
+            
+            animationId = requestAnimationFrame(loop);
+        }
+
+        // 이벤트 리스너 등록
+        piecesSlider.addEventListener('input', render);
+        progressSlider.addEventListener('input', () => {
+            if (parseFloat(progressSlider.value) < 100 && playBtn.innerText.includes('처음으로')) {
+                resetPlayButton();
+            }
+            render();
+        });
+
+        playBtn.addEventListener('click', () => {
+            const t = parseFloat(progressSlider.value);
+            
+            if (t >= 100) {
+                // '처음으로' 기능
+                progressSlider.value = 0;
+                render();
+                resetPlayButton();
+                return;
+            }
+
+            isPlaying = !isPlaying;
+            
+            if (isPlaying) {
+                playBtn.innerHTML = '<svg class="w-5 h-5 mr-1" fill="currentColor" viewBox="0 0 20 20"><path fill-rule="evenodd" d="M18 10a8 8 0 11-16 0 8 8 0 0116 0zM7 8a1 1 0 012 0v4a1 1 0 11-2 0V8zm5-1a1 1 0 00-1 1v4a1 1 0 102 0V8a1 1 0 00-1-1z" clip-rule="evenodd"></path></svg> 일시정지';
+                playBtn.classList.remove('bg-blue-500', 'hover:bg-blue-600');
+                playBtn.classList.add('bg-red-500', 'hover:bg-red-600');
+                animationId = requestAnimationFrame(loop);
+            } else {
+                resetPlayButton();
+                cancelAnimationFrame(animationId);
+            }
+        });
+
+        function resetPlayButton() {
+            playBtn.innerHTML = '<svg class="w-5 h-5 mr-1" fill="currentColor" viewBox="0 0 20 20"><path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zM9.555 7.168A1 1 0 008 8v4a1 1 0 001.555.832l3-2a1 1 0 000-1.664l-3-2z" clip-rule="evenodd"></path></svg> 애니메이션 재생';
+            playBtn.classList.remove('bg-red-500', 'hover:bg-red-600', 'bg-slate-600', 'hover:bg-slate-700');
+            playBtn.classList.add('bg-blue-500', 'hover:bg-blue-600');
+        }
+
+        // 초기 화면 렌더링
+        window.onload = render;
+
+    </script>
+</body>
+</html>
